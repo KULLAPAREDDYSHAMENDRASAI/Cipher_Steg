@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}CipherSteg — Dashboard{% endblock %}
+
+{% block content %}
+<section class="hero-card glass-card">
+  <div>
+    <h1>Hide and extract secret messages inside images</h1>
+    <p class="lead">
+      Upload a PNG or BMP image, protect your secret message with a password, compare the
+      original and encoded images, and download your PNG output.
+    </p>
+    <div class="hero-actions">
+      <a href="{{ url_for('encode_page') }}" class="btn btn-primary">Encode Image</a>
+      <a href="{{ url_for('decode_page') }}" class="btn btn-cyan">Decode Image</a>
+    </div>
+  </div>
+</section>
+
+<section class="kpi-grid">
+  <div class="glass-card kpi-item">
+    <span class="kpi-label">Total Images Encoded</span>
+    <strong class="kpi-value mono text-emerald">{{ stats.total_encoded }}</strong>
+  </div>
+  <div class="glass-card kpi-item">
+    <span class="kpi-label">Total Images Decoded</span>
+    <strong class="kpi-value mono text-cyan">{{ stats.total_decoded }}</strong>
+  </div>
+  <div class="glass-card kpi-item">
+    <span class="kpi-label">Maximum Observed Capacity</span>
+    <strong class="kpi-value mono">
+      {% if stats.max_capacity_observed_bytes > 0 %}
+        {{ stats.max_capacity_observed_bytes }} B
+      {% else %}
+        Up to 50 MB
+      {% endif %}
+    </strong>
+  </div>
+  <div class="glass-card kpi-item">
+    <span class="kpi-label">Supported Formats</span>
+    <strong class="kpi-value mono">{{ stats.supported_formats | join(' / ') }}</strong>
+  </div>
+</section>
+{% endblock %}

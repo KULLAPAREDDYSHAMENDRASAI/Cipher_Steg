@@ -1,0 +1,6 @@
+{
+  "name": "CipherSteg",
+  "description": "Zero-knowledge LSB image steganography tool with AES-256-GCM encryption, PBKDF2 key derivation, real-time capacity analysis, and visual comparison.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

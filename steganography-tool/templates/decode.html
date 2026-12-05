@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}CipherSteg — Decode Message{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Decode Image</h1>
+    <p class="muted">Upload an encoded PNG or BMP image to extract its hidden message directly.</p>
+  </div>
+  <button type="button" id="decode-reset-btn" class="btn btn-ghost">Reset</button>
+</div>
+
+<div id="decode-alert" class="alert hidden" role="alert"></div>
+
+<div class="two-col-grid">
+  <form id="decode-form" class="glass-card panel">
+    <h2>1. Encoded Image</h2>
+    <div id="decode-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload encoded PNG or BMP image">
+      <input type="file" id="decode-file" name="image" accept=".png,.bmp,image/png,image/bmp" hidden />
+      <img id="decode-preview" class="preview-img hidden" alt="Selected encoded image preview" />
+      <div id="decode-drop-text">
+        <p>Drop an encoded PNG or BMP here, or click to browse</p>
+        <small>Maximum file size: {{ stats.max_upload_mb }} MB</small>
+      </div>
+    </div>
+
+    <div class="field" style="margin-top: 1rem;">
+      <label for="decode-password">Optional Password (leave blank unless image is locked)</label>
+      <input id="decode-password" name="password" type="password" autocomplete="current-password" placeholder="Leave blank if no password was used" />
+    </div>
+    <div id="decode-progress" class="status-bar hidden">Extracting hidden message...</div>
+    <button type="submit" id="decode-submit" class="btn btn-cyan full-width">Decode Image</button>
+  </form>
+
+  <div class="glass-card panel">
+    <div class="page-head" style="margin-bottom: 1rem;">
+      <h2>2. Extracted Message</h2>
+      <button type="button" id="copy-decoded-btn" class="btn btn-ghost hidden">Copy Message</button>
+    </div>
+    <pre id="decoded-output" class="decoded-box">No decrypted message yet.</pre>
+    <p id="decode-meta" class="muted mono" style="margin-top: 0.75rem;"></p>
+  </div>
+</div>
+{% endblock %}

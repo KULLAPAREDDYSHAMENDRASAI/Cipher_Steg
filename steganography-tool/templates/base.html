@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}CipherSteg — Image Steganography{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a href="{{ url_for('index_page') }}" class="brand">Cipher<span>Steg</span></a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="{{ url_for('index_page') }}" class="{{ 'active' if active_page == 'home' else '' }}">Home</a>
+          <a href="{{ url_for('encode_page') }}" class="{{ 'active' if active_page == 'encode' else '' }}">Encode Image</a>
+          <a href="{{ url_for('decode_page') }}" class="{{ 'active' if active_page == 'decode' else '' }}">Decode Image</a>
+        </nav>
+        <a href="{{ url_for('encode_page') }}" class="btn btn-primary btn-sm">Encode Message</a>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>CipherSteg · Image Steganography</span>
+      </div>
+    </footer>
+
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+  </body>
+</html>

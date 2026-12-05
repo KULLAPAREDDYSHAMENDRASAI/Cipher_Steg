@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}CipherSteg — Encode Message{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Encode &amp; Encrypt Message</h1>
+    <p class="muted">Upload a PNG or BMP image, enter your secret text and password, and download the lossless PNG output.</p>
+  </div>
+  <button type="button" id="encode-reset-btn" class="btn btn-ghost">Reset</button>
+</div>
+
+<div id="encode-alert" class="alert hidden" role="alert"></div>
+
+<form id="encode-form" class="two-col-grid">
+  <div class="glass-card panel">
+    <h2>1. Carrier Image</h2>
+    <div id="encode-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload PNG or BMP image">
+      <input type="file" id="encode-file" name="image" accept=".png,.bmp,image/png,image/bmp" hidden />
+      <img id="encode-preview" class="preview-img hidden" alt="Selected original image preview" />
+      <div id="encode-drop-text">
+        <p>Drop a PNG or BMP image here, or click to browse</p>
+        <small>Maximum file size: {{ stats.max_upload_mb }} MB</small>
+      </div>
+    </div>
+
+    <div id="capacity-box" class="capacity-box hidden">
+      <div class="capacity-row">
+        <span>Resolution</span>
+        <strong id="cap-dims" class="mono">-</strong>
+      </div>
+      <div class="capacity-row">
+        <span>Max Secret Message</span>
+        <strong id="cap-max" class="mono text-emerald">-</strong>
+      </div>
+      <div class="capacity-row">
+        <span>Current Message Size</span>
+        <strong id="cap-current" class="mono text-cyan">0 B</strong>
+      </div>
+      <div class="progress-track">
+        <div id="cap-bar" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <small id="cap-status" class="muted">Select an image to calculate exact capacity.</small>
+    </div>
+  </div>
+
+  <div class="glass-card panel">
+    <h2>2. Secret Payload &amp; Password</h2>
+    <div class="field">
+      <label for="secret-message">Secret Message (UTF-8)</label>
+      <textarea id="secret-message" name="message" rows="6" placeholder="Enter your confidential message..." required></textarea>
+    </div>
+    <div class="field">
+      <label for="encode-password">Optional Password (leave blank to decode without a password)</label>
+      <input id="encode-password" name="password" type="password" autocomplete="new-password" placeholder="Optional — leave blank for passwordless decoding" />
+    </div>
+    <div id="encode-progress" class="status-bar hidden">Preparing encoded PNG...</div>
+    <button type="submit" id="encode-submit" class="btn btn-primary full-width">Encode Image</button>
+  </div>
+</form>
+
+<section id="encode-result-section" class="glass-card panel hidden" style="margin-top: 1.5rem;">
+  <div class="page-head" style="margin-bottom: 1rem;">
+    <div>
+      <h2>Original vs. Encoded Comparison</h2>
+      <p id="encode-metrics-summary" class="muted"></p>
+    </div>
+    <button type="button" id="download-encoded-btn" class="btn btn-primary">Download Encoded PNG</button>
+  </div>
+  <div class="two-col-grid">
+    <div>
+      <p class="muted" style="margin-bottom: 0.5rem;">Original Carrier</p>
+      <img id="compare-original" class="preview-img" alt="Original image" />
+    </div>
+    <div>
+      <p class="text-emerald" style="margin-bottom: 0.5rem;">Encoded Lossless PNG</p>
+      <img id="compare-encoded" class="preview-img" alt="Encoded steganography PNG" />
+    </div>
+  </div>
+</section>
+{% endblock %}
