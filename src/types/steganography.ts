@@ -39,8 +39,8 @@ export interface EncodeMetrics {
 }
 
 export interface EncodeApiResponse {
-  encodedImageDataUrl: string;
-  originalImageDataUrl: string;
+  encodedImageUrl: string;
+  encodedImageId: string;
   metrics: EncodeMetrics;
   dashboardStats: DashboardStats;
 }

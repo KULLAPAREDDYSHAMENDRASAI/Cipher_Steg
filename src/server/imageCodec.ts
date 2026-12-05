@@ -9,8 +9,8 @@ export interface DecodedImage {
   format: SupportedFormat;
 }
 
-const MAX_DIMENSION = 12_000;
-const MAX_PIXELS = 40_000_000;
+const MAX_DIMENSION = 20_000;
+const MAX_PIXELS = 100_000_000;
 
 function isPngSignature(buf: Buffer): boolean {
   if (buf.length < 8) return false;

@@ -16,6 +16,7 @@ import type {
   DecodeApiResponse,
   ToastNotice,
 } from '../types/steganography';
+import { uploadAndProcessImage } from '../utils/apiClient';
 import { formatBytes, validateClientImageFile } from '../utils/imageHelpers';
 
 interface DecodeViewProps {
@@ -41,6 +42,7 @@ export function DecodeView({
   const [showPasswordText, setShowPasswordText] = useState(false);
 
   const [isDecoding, setIsDecoding] = useState(false);
+  const [decodeStage, setDecodeStage] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [decodeResult, setDecodeResult] = useState<DecodeApiResponse | null>(null);
   const [copied, setCopied] = useState(false);
@@ -87,32 +89,34 @@ export function DecodeView({
     }
 
     setIsDecoding(true);
+    setDecodeStage('Extracting hidden message from image...');
     try {
-      const formData = new FormData();
-      formData.append('image', selectedFile);
+      const extraFields: Record<string, string> = {};
       if (password.length > 0) {
-        formData.append('password', password);
+        extraFields.password = password;
       }
 
-      const res = await fetch('/api/decode', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (!res.ok) {
-        if (data.passwordRequired) {
-          setShowOptionalPassword(true);
-        }
-        throw new Error(data.error || 'Unable to decode image.');
-      }
-
-      const payload = data as DecodeApiResponse;
+      const payload = await uploadAndProcessImage<DecodeApiResponse>(
+        '/api/decode',
+        selectedFile,
+        extraFields,
+        true,
+        (status) => setDecodeStage(status),
+      );
       setDecodeResult(payload);
       onStatsUpdate(payload.dashboardStats);
       onNotify('success', 'Hidden message extracted from image.');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Decoding failed.';
+      const typedErr = err as Error & { passwordRequired?: boolean };
+      if (typedErr.passwordRequired) {
+        setShowOptionalPassword(true);
+      }
+      const msg = typedErr instanceof Error ? typedErr.message : 'Decoding failed.';
       setErrorMessage(msg);
       onNotify('error', msg);
     } finally {
       setIsDecoding(false);
+      setDecodeStage('');
     }
   };
 
@@ -316,7 +320,7 @@ export function DecodeView({
                 className="mt-4 flex items-center gap-3 rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-4 py-3 text-xs text-cyan-200"
               >
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-400" />
-                <span>Extracting hidden message from image...</span>
+                <span>{decodeStage || 'Extracting hidden message from image...'}</span>
               </div>
             )}
 

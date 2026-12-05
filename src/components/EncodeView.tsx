@@ -19,9 +19,9 @@ import type {
   InspectImageResponse,
   ToastNotice,
 } from '../types/steganography';
+import { uploadAndProcessImage } from '../utils/apiClient';
 import {
   convertImageAssetToLosslessPngFile,
-  dataUrlToPngFile,
   evaluatePasswordStrength,
   formatBytes,
   getUtf8ByteLength,
@@ -110,14 +110,13 @@ export function EncodeView({
 
     setIsInspecting(true);
     try {
-      const formData = new FormData();
-      formData.append('image', file);
-      const res = await fetch('/api/inspect', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to inspect uploaded image.');
-      }
-      setInspectInfo(data as InspectImageResponse);
+      const data = await uploadAndProcessImage<InspectImageResponse>(
+        '/api/inspect',
+        file,
+        {},
+        false,
+      );
+      setInspectInfo(data);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to read image capacity.';
       setInspectInfo(null);
@@ -174,21 +173,16 @@ export function EncodeView({
     }, 350);
 
     try {
-      const formData = new FormData();
-      formData.append('image', selectedFile);
-      formData.append('message', message);
-      formData.append('password', password);
-
-      const res = await fetch('/api/encode', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to encode message into image.');
-      }
-
-      const payload = data as EncodeApiResponse;
+      const payload = await uploadAndProcessImage<EncodeApiResponse>(
+        '/api/encode',
+        selectedFile,
+        { message, password },
+        false,
+        (status) => setEncodeStage(status),
+      );
       setEncodeResult(payload);
       onStatsUpdate(payload.dashboardStats);
-      onNotify('success', 'Secret message encrypted and embedded into lossless PNG.');
+      onNotify('success', 'Secret message embedded into lossless PNG.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Encoding failed.';
       setErrorMessage(msg);
@@ -203,22 +197,26 @@ export function EncodeView({
   const handleDownload = () => {
     if (!encodeResult) return;
     const baseName = selectedFile?.name.replace(/\.(png|bmp)$/i, '') || 'stego_image';
+    const downloadName = `${baseName}_encoded.png`;
     const link = document.createElement('a');
-    link.href = encodeResult.encodedImageDataUrl;
-    link.download = `${baseName}_encoded.png`;
+    link.href = `${encodeResult.encodedImageUrl}?download=1&name=${encodeURIComponent(downloadName)}`;
+    link.download = downloadName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    onNotify('success', 'Downloaded encoded lossless PNG.');
+    onNotify('success', 'Downloading encoded lossless PNG.');
   };
 
   const handleVerifyInDecoder = async () => {
     if (!encodeResult) return;
     const baseName = selectedFile?.name.replace(/\.(png|bmp)$/i, '') || 'stego_image';
-    const file = await dataUrlToPngFile(
-      encodeResult.encodedImageDataUrl,
-      `${baseName}_encoded.png`,
-    );
+    const res = await fetch(encodeResult.encodedImageUrl);
+    if (!res.ok) {
+      onNotify('error', 'Could not load encoded image for verification.');
+      return;
+    }
+    const blob = await res.blob();
+    const file = new File([blob], `${baseName}_encoded.png`, { type: 'image/png' });
     onSendToDecoder(file);
   };
 
@@ -597,10 +595,10 @@ export function EncodeView({
         </div>
       </form>
 
-      {encodeResult && (
+      {encodeResult && previewUrl && (
         <ImageComparison
-          originalUrl={encodeResult.originalImageDataUrl}
-          encodedUrl={encodeResult.encodedImageDataUrl}
+          originalUrl={previewUrl}
+          encodedUrl={encodeResult.encodedImageUrl}
           metrics={encodeResult.metrics}
         />
       )}
