@@ -1,4 +1,13 @@
 (function () {
+  async function parseJsonSafe(res) {
+    const raw = await res.text();
+    try {
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return { error: raw.slice(0, 180) || `Server error (${res.status}).` };
+    }
+  }
+
   function showToast(message) {
     const region = document.getElementById('toast-region');
     if (!region) return;
@@ -101,7 +110,7 @@
       const fd = new FormData();
       fd.append('image', file);
       const res = await fetch('/api/inspect', { method: 'POST', body: fd });
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
       if (!res.ok) {
         setError(data.error || 'Unable to inspect image.');
         capBox.classList.add('hidden');
@@ -134,7 +143,7 @@
         fd.append('password', pwdInput.value);
 
         const res = await fetch('/api/encode', { method: 'POST', body: fd });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
         if (!res.ok) {
           throw new Error(data.error || 'Encoding failed.');
         }
@@ -226,7 +235,7 @@
         fd.append('password', pwdInput.value);
 
         const res = await fetch('/api/decode', { method: 'POST', body: fd });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
         if (!res.ok) {
           throw new Error(data.error || 'Decoding failed.');
         }
