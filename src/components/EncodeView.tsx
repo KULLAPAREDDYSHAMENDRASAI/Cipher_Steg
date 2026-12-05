@@ -13,13 +13,15 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import {
+  encodeImageInBrowser,
+  inspectImageInBrowser,
+} from '../client/steganography';
 import type {
-  DashboardStats,
-  EncodeApiResponse,
+  EncodeMetrics,
   InspectImageResponse,
   ToastNotice,
 } from '../types/steganography';
-import { uploadAndProcessImage } from '../utils/apiClient';
 import {
   convertImageAssetToLosslessPngFile,
   evaluatePasswordStrength,
@@ -30,9 +32,16 @@ import {
 import { ImageComparison } from './ImageComparison';
 
 interface EncodeViewProps {
-  onStatsUpdate: (stats: DashboardStats) => void;
+  onRecordInspect: (maxMessageBytes: number) => void;
+  onRecordEncode: (maxMessageBytes: number) => void;
   onNotify: (type: ToastNotice['type'], message: string) => void;
   onSendToDecoder: (file: File) => void;
+}
+
+interface LocalEncodeOutput {
+  encodedImageUrl: string;
+  encodedBlob: Blob;
+  metrics: EncodeMetrics;
 }
 
 const SAMPLE_CARRIERS = [
@@ -51,7 +60,8 @@ const SAMPLE_CARRIERS = [
 ];
 
 export function EncodeView({
-  onStatsUpdate,
+  onRecordInspect,
+  onRecordEncode,
   onNotify,
   onSendToDecoder,
 }: EncodeViewProps) {
@@ -69,13 +79,20 @@ export function EncodeView({
   const [isEncoding, setIsEncoding] = useState(false);
   const [encodeStage, setEncodeStage] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [encodeResult, setEncodeResult] = useState<EncodeApiResponse | null>(null);
+  const [encodeResult, setEncodeResult] = useState<LocalEncodeOutput | null>(null);
 
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  useEffect(() => {
+    const urlToCleanup = encodeResult?.encodedImageUrl;
+    return () => {
+      if (urlToCleanup) URL.revokeObjectURL(urlToCleanup);
+    };
+  }, [encodeResult?.encodedImageUrl]);
 
   const messageBytes = getUtf8ByteLength(message);
   const extraCryptoOverhead = password.length > 0 ? 44 : 0;
@@ -110,13 +127,10 @@ export function EncodeView({
 
     setIsInspecting(true);
     try {
-      const data = await uploadAndProcessImage<InspectImageResponse>(
-        '/api/inspect',
-        file,
-        {},
-        false,
-      );
+      await new Promise((r) => setTimeout(r, 15));
+      const data = await inspectImageInBrowser(file);
       setInspectInfo(data);
+      onRecordInspect(data.maxMessageBytes);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to read image capacity.';
       setInspectInfo(null);
@@ -150,7 +164,7 @@ export function EncodeView({
       setErrorMessage('Please upload a valid PNG or BMP carrier image first.');
       return;
     }
-    if (!message.trim() && message.length === 0) {
+    if (message.length === 0) {
       setErrorMessage('Please enter a secret message to hide.');
       return;
     }
@@ -164,31 +178,25 @@ export function EncodeView({
     setIsEncoding(true);
     setEncodeStage(
       password
-        ? 'Encrypting message and preparing encoded image...'
-        : 'Embedding message into image...',
+        ? 'Encrypting message and preparing encoded PNG...'
+        : 'Embedding message and preparing encoded PNG...',
     );
 
-    const stageTimer = window.setTimeout(() => {
-      setEncodeStage('Finalizing lossless PNG output...');
-    }, 350);
-
     try {
-      const payload = await uploadAndProcessImage<EncodeApiResponse>(
-        '/api/encode',
-        selectedFile,
-        { message, password },
-        false,
-        (status) => setEncodeStage(status),
-      );
-      setEncodeResult(payload);
-      onStatsUpdate(payload.dashboardStats);
+      await new Promise((r) => setTimeout(r, 20));
+      const payload = await encodeImageInBrowser(selectedFile, message, password);
+      setEncodeResult({
+        encodedImageUrl: payload.encodedImageUrl,
+        encodedBlob: payload.encodedBlob,
+        metrics: payload.metrics,
+      });
+      onRecordEncode(payload.metrics.maxMessageBytes);
       onNotify('success', 'Secret message embedded into lossless PNG.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Encoding failed.';
       setErrorMessage(msg);
       onNotify('error', msg);
     } finally {
-      window.clearTimeout(stageTimer);
       setIsEncoding(false);
       setEncodeStage('');
     }
@@ -199,7 +207,7 @@ export function EncodeView({
     const baseName = selectedFile?.name.replace(/\.(png|bmp)$/i, '') || 'stego_image';
     const downloadName = `${baseName}_encoded.png`;
     const link = document.createElement('a');
-    link.href = `${encodeResult.encodedImageUrl}?download=1&name=${encodeURIComponent(downloadName)}`;
+    link.href = encodeResult.encodedImageUrl;
     link.download = downloadName;
     document.body.appendChild(link);
     link.click();
@@ -207,16 +215,12 @@ export function EncodeView({
     onNotify('success', 'Downloading encoded lossless PNG.');
   };
 
-  const handleVerifyInDecoder = async () => {
+  const handleVerifyInDecoder = () => {
     if (!encodeResult) return;
     const baseName = selectedFile?.name.replace(/\.(png|bmp)$/i, '') || 'stego_image';
-    const res = await fetch(encodeResult.encodedImageUrl);
-    if (!res.ok) {
-      onNotify('error', 'Could not load encoded image for verification.');
-      return;
-    }
-    const blob = await res.blob();
-    const file = new File([blob], `${baseName}_encoded.png`, { type: 'image/png' });
+    const file = new File([encodeResult.encodedBlob], `${baseName}_encoded.png`, {
+      type: 'image/png',
+    });
     onSendToDecoder(file);
   };
 
@@ -244,8 +248,8 @@ export function EncodeView({
             Encode &amp; Encrypt Message
           </h1>
           <p className="mt-1.5 text-sm text-slate-400">
-            Upload a lossless PNG or BMP carrier image, enter your confidential text and
-            passphrase, and download the steganographic PNG output.
+            Upload a lossless PNG or BMP carrier image, enter your secret message, and
+            download the encoded PNG output.
           </p>
         </div>
 
@@ -348,7 +352,7 @@ export function EncodeView({
                     Drop a PNG or BMP image here, or click to browse
                   </p>
                   <p className="text-xs text-slate-500">
-                    Lossless formats preserve exact pixel LSB values
+                    Lossless formats preserve exact pixel data
                   </p>
                 </div>
               )}
@@ -398,7 +402,7 @@ export function EncodeView({
                 <div>
                   <dt className="text-slate-400">Max Secret Message</dt>
                   <dd className="mt-0.5 font-mono text-sm font-semibold text-emerald-300 tabular-nums">
-                    {inspectInfo.maxMessageBytes.toLocaleString()} B
+                    {maxMessageBytes.toLocaleString()} B
                   </dd>
                 </div>
                 <div>
@@ -439,9 +443,7 @@ export function EncodeView({
 
         <div className="space-y-5 lg:col-span-7">
           <div className="glass-surface rounded-xl border border-slate-800 p-5 sm:p-6">
-            <h2 className="text-sm font-semibold text-white">
-              2. Secret Message
-            </h2>
+            <h2 className="text-sm font-semibold text-white">2. Secret Message</h2>
 
             <div className="mt-4 space-y-4">
               <div>
@@ -582,7 +584,7 @@ export function EncodeView({
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleVerifyInDecoder()}
+                    onClick={handleVerifyInDecoder}
                     className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-4 py-2 text-xs font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/20 whitespace-nowrap shrink-0"
                   >
                     <Unlock className="h-4 w-4" />

@@ -1,10 +1,12 @@
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { DashboardView } from './components/DashboardView';
 import { DecodeView } from './components/DecodeView';
 import { EncodeView } from './components/EncodeView';
 import { Navbar } from './components/Navbar';
 import type { DashboardStats, NavPage, ToastNotice } from './types/steganography';
+
+const STATS_STORAGE_KEY = 'ciphersteg_stats_v1';
 
 const DEFAULT_STATS: DashboardStats = {
   totalEncoded: 0,
@@ -15,20 +17,77 @@ const DEFAULT_STATS: DashboardStats = {
   overheadBytes: 10,
 };
 
+function loadSavedStats(): DashboardStats {
+  try {
+    const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
+    if (!raw) return DEFAULT_STATS;
+    const parsed = JSON.parse(raw) as Partial<DashboardStats>;
+    return {
+      ...DEFAULT_STATS,
+      totalEncoded: typeof parsed.totalEncoded === 'number' ? parsed.totalEncoded : 0,
+      totalDecoded: typeof parsed.totalDecoded === 'number' ? parsed.totalDecoded : 0,
+      maxCapacityObservedBytes:
+        typeof parsed.maxCapacityObservedBytes === 'number'
+          ? parsed.maxCapacityObservedBytes
+          : 0,
+    };
+  } catch {
+    return DEFAULT_STATS;
+  }
+}
+
 export default function App() {
   const [activePage, setActivePage] = useState<NavPage>('home');
-  const [stats, setStats] = useState<DashboardStats>(DEFAULT_STATS);
+  const [stats, setStats] = useState<DashboardStats>(loadSavedStats);
   const [prefilledDecodeFile, setPrefilledDecodeFile] = useState<File | null>(null);
   const [notices, setNotices] = useState<ToastNotice[]>([]);
 
-  useEffect(() => {
-    fetch('/api/stats')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data) setStats(data as DashboardStats);
-      })
-      .catch(() => undefined);
+  const updateStats = useCallback((updater: (prev: DashboardStats) => DashboardStats) => {
+    setStats((prev) => {
+      const next = updater(prev);
+      try {
+        window.localStorage.setItem(
+          STATS_STORAGE_KEY,
+          JSON.stringify({
+            totalEncoded: next.totalEncoded,
+            totalDecoded: next.totalDecoded,
+            maxCapacityObservedBytes: next.maxCapacityObservedBytes,
+          }),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
   }, []);
+
+  const handleRecordInspect = useCallback(
+    (maxMessageBytes: number) => {
+      updateStats((prev) => ({
+        ...prev,
+        maxCapacityObservedBytes: Math.max(prev.maxCapacityObservedBytes, maxMessageBytes),
+      }));
+    },
+    [updateStats],
+  );
+
+  const handleRecordEncode = useCallback(
+    (maxMessageBytes: number) => {
+      updateStats((prev) => ({
+        ...prev,
+        totalEncoded: prev.totalEncoded + 1,
+        maxCapacityObservedBytes: Math.max(prev.maxCapacityObservedBytes, maxMessageBytes),
+      }));
+    },
+    [updateStats],
+  );
+
+  const handleRecordDecode = useCallback(() => {
+    updateStats((prev) => ({
+      ...prev,
+      totalDecoded: prev.totalDecoded + 1,
+    }));
+  }, [updateStats]);
 
   const notify = (type: ToastNotice['type'], message: string) => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
@@ -53,7 +112,8 @@ export default function App() {
         )}
         {activePage === 'encode' && (
           <EncodeView
-            onStatsUpdate={setStats}
+            onRecordInspect={handleRecordInspect}
+            onRecordEncode={handleRecordEncode}
             onNotify={notify}
             onSendToDecoder={handleSendToDecoder}
           />
@@ -62,7 +122,7 @@ export default function App() {
           <DecodeView
             prefilledFile={prefilledDecodeFile}
             onConsumePrefilled={() => setPrefilledDecodeFile(null)}
-            onStatsUpdate={setStats}
+            onRecordDecode={handleRecordDecode}
             onNotify={notify}
           />
         )}

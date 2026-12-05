@@ -11,25 +11,29 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type {
-  DashboardStats,
-  DecodeApiResponse,
-  ToastNotice,
-} from '../types/steganography';
-import { uploadAndProcessImage } from '../utils/apiClient';
+import {
+  PasswordRequiredError,
+  decodeImageInBrowser,
+} from '../client/steganography';
+import type { DecodeMetrics, ToastNotice } from '../types/steganography';
 import { formatBytes, validateClientImageFile } from '../utils/imageHelpers';
 
 interface DecodeViewProps {
   prefilledFile: File | null;
   onConsumePrefilled: () => void;
-  onStatsUpdate: (stats: DashboardStats) => void;
+  onRecordDecode: () => void;
   onNotify: (type: ToastNotice['type'], message: string) => void;
+}
+
+interface LocalDecodeResult {
+  message: string;
+  metrics: DecodeMetrics;
 }
 
 export function DecodeView({
   prefilledFile,
   onConsumePrefilled,
-  onStatsUpdate,
+  onRecordDecode,
   onNotify,
 }: DecodeViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -42,9 +46,8 @@ export function DecodeView({
   const [showPasswordText, setShowPasswordText] = useState(false);
 
   const [isDecoding, setIsDecoding] = useState(false);
-  const [decodeStage, setDecodeStage] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [decodeResult, setDecodeResult] = useState<DecodeApiResponse | null>(null);
+  const [decodeResult, setDecodeResult] = useState<LocalDecodeResult | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -89,34 +92,21 @@ export function DecodeView({
     }
 
     setIsDecoding(true);
-    setDecodeStage('Extracting hidden message from image...');
     try {
-      const extraFields: Record<string, string> = {};
-      if (password.length > 0) {
-        extraFields.password = password;
-      }
-
-      const payload = await uploadAndProcessImage<DecodeApiResponse>(
-        '/api/decode',
-        selectedFile,
-        extraFields,
-        true,
-        (status) => setDecodeStage(status),
-      );
+      await new Promise((r) => setTimeout(r, 20));
+      const payload = await decodeImageInBrowser(selectedFile, password);
       setDecodeResult(payload);
-      onStatsUpdate(payload.dashboardStats);
+      onRecordDecode();
       onNotify('success', 'Hidden message extracted from image.');
     } catch (err) {
-      const typedErr = err as Error & { passwordRequired?: boolean };
-      if (typedErr.passwordRequired) {
+      if (err instanceof PasswordRequiredError) {
         setShowOptionalPassword(true);
       }
-      const msg = typedErr instanceof Error ? typedErr.message : 'Decoding failed.';
+      const msg = err instanceof Error ? err.message : 'Decoding failed.';
       setErrorMessage(msg);
       onNotify('error', msg);
     } finally {
       setIsDecoding(false);
-      setDecodeStage('');
     }
   };
 
@@ -320,7 +310,7 @@ export function DecodeView({
                 className="mt-4 flex items-center gap-3 rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-4 py-3 text-xs text-cyan-200"
               >
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-400" />
-                <span>{decodeStage || 'Extracting hidden message from image...'}</span>
+                <span>Extracting hidden message from image...</span>
               </div>
             )}
 
